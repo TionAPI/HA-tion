@@ -35,27 +35,41 @@ PLATFORM_SCHEMA = PLATFORM_SCHEMA.extend(
 devices = []
 
 
-async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, async_add_entities: AddEntitiesCallback):
-    """Setup entry"""
-    tion_instance: TionInstance = hass.data[DOMAIN][config_entry.unique_id]
+async def async_setup_entry(
+    hass: HomeAssistant,
+    config_entry: ConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+):
+    """Set up Tion climate entity for this config entry."""
+    # Достаём инстанс безопасно
+    domain_data = hass.data.get(DOMAIN) or {}
+    tion_instance: TionInstance | None = domain_data.get(config_entry.unique_id)
+
+    if not tion_instance:
+        _LOGGER.error(
+            "ha_tion_btle/climate: нет TionInstance для %s — отложу настройку платформы.",
+            config_entry.unique_id,
+        )
+        return  # HA повторит настройку позже, когда база поднимется
+
     unique_id = tion_instance.unique_id
+    if unique_id in devices:
+        _LOGGER.warning("Device %s уже сконфигурирован — пропускаю повторное добавление.", unique_id)
+        return
 
-    if unique_id not in devices:
-        devices.append(unique_id)
-        async_add_entities([TionClimateEntity(hass, tion_instance)])
-    else:
-        _LOGGER.warning(f"Device {unique_id} is already configured! ")
+    devices.append(unique_id)
+    async_add_entities([TionClimateEntity(hass, tion_instance)])
 
+    # Регистрация сервиса выбора источника воздуха
     platform = entity_platform.async_get_current_platform()
     platform.async_register_entity_service(
         "set_air_source",
-        {
-            vol.Required("source"): vol.In(tion_instance.supported_air_sources),
-        },
+        {vol.Required("source"): vol.In(tion_instance.supported_air_sources)},
         "set_air_source",
     )
 
     return True
+
 
 
 class TionClimateEntity(ClimateEntity, CoordinatorEntity):

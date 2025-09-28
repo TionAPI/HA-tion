@@ -33,10 +33,23 @@ config = FanEntityDescription(
 )
 
 
-async def async_setup_entry(hass: HomeAssistant, _config: ConfigEntry, async_add_entities):
-    """Set up the sensor entry"""
+async def async_setup_entry(
+    hass: HomeAssistant,
+    config_entry: ConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+):
+    """Set up Tion fan entity for this config entry."""
+    domain_data = hass.data.get(DOMAIN) or {}
+    tion_instance: TionInstance | None = domain_data.get(config_entry.unique_id)
 
-    async_add_entities([TionFan(config, hass.data[DOMAIN][_config.unique_id], hass)])
+    if not tion_instance:
+        _LOGGER.error(
+            "ha_tion_btle/fan: нет TionInstance для %s — отложу настройку платформы.",
+            config_entry.unique_id,
+        )
+        return
+
+    async_add_entities([TionFan(config_entry, tion_instance, hass)])
     return True
 
 

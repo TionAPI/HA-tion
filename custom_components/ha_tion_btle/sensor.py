@@ -67,13 +67,24 @@ async def async_setup_platform(_hass: HomeAssistant, _config, _async_add_entitie
     return False
 
 
-async def async_setup_entry(hass: HomeAssistant, config: ConfigEntry, async_add_entities):
-    """Set up the sensor entry"""
-    tion_instance = hass.data[DOMAIN][config.unique_id]
-    entities: list[TionSensor] = [
-        TionSensor(description, tion_instance) for description in SENSOR_TYPES]
-    async_add_entities(entities)
+async def async_setup_entry(
+    hass: HomeAssistant,
+    config: ConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+):
+    """Set up Tion sensors for this config entry."""
+    domain_data = hass.data.get(DOMAIN) or {}
+    tion_instance: TionInstance | None = domain_data.get(config.unique_id)
 
+    if not tion_instance:
+        _LOGGER.error(
+            "ha_tion_btle/sensor: нет TionInstance для %s — отложу настройку платформы.",
+            config.unique_id,
+        )
+        return
+
+    entities: list[TionSensor] = [TionSensor(description, tion_instance, hass) for description in SENSORS]
+    async_add_entities(entities)
     return True
 
 
