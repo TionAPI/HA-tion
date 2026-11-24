@@ -118,13 +118,9 @@ class TionClimateEntity(ClimateEntity, CoordinatorEntity):
 
         elif hvac_mode == HVACMode.HEAT:
             saved_target_temp = self.target_temperature
-            try:
-                await self.coordinator.connect()
-                await self._async_set_state(heater=True, is_on=True)
-                if self.hvac_mode == HVACMode.FAN_ONLY:
-                    await self.async_set_temperature(**{ATTR_TEMPERATURE: saved_target_temp})
-            finally:
-                await self.coordinator.disconnect()
+            await self._async_set_state(heater=True, is_on=True)
+            if self.hvac_mode == HVACMode.FAN_ONLY:
+                await self.async_set_temperature(**{ATTR_TEMPERATURE: saved_target_temp})
         elif hvac_mode == HVACMode.FAN_ONLY:
             await self._async_set_state(heater=False, is_on=True)
 
@@ -172,14 +168,9 @@ class TionClimateEntity(ClimateEntity, CoordinatorEntity):
                 self._saved_fan_mode = None
 
         self._attr_preset_mode = preset_mode
-        try:
-            await self.coordinator.connect()
-            for a in actions:
-                await a[0](**a[1])
-            self._attr_preset_mode = preset_mode
-            self._handle_coordinator_update()
-        finally:
-            await self.coordinator.disconnect()
+        for a in actions:
+            await a[0](**a[1])
+        self._attr_preset_mode = preset_mode
 
         self._handle_coordinator_update()
 
@@ -262,11 +253,6 @@ class TionClimateEntity(ClimateEntity, CoordinatorEntity):
             HVACMode.HEAT if self.coordinator.data.get("heater") else HVACMode.FAN_ONLY
         self._attr_hvac_action = HVACAction.OFF if not self.coordinator.data.get("is_on") else \
             HVACAction.HEATING if self.coordinator.data.get("is_heating") else HVACAction.FAN
-
-    @property
-    def available(self) -> bool:
-        """Return if entity is available."""
-        return True
 
     async def set_air_source(self, source: str):
         _LOGGER.debug(f"set_air_source: {source}")
